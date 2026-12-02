@@ -592,6 +592,8 @@ async def _preflight(db: AsyncIOMotorDatabase, user_id: str, doc: dict, now) -> 
         raise HTTPException(status.HTTP_409_CONFLICT, "Approve the message before sending it")
     if not await is_allowed(db, user_id, "recruiter_outreach"):
         raise HTTPException(status.HTTP_423_LOCKED, "Recruiter outreach is paused. Resume it in Automation settings.")
+    if not await is_allowed(db, user_id, "emails"):  # the Emails pause stops every email Saige sends, outreach included
+        raise HTTPException(status.HTTP_423_LOCKED, "Sending email is paused. Resume it in Settings → Automation.")
     contact = await get_contact(db, user_id, doc["contact_id"])
     if contact.get("unsubscribed"):
         raise HTTPException(status.HTTP_409_CONFLICT, "This contact asked not to be contacted")

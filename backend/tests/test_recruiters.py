@@ -125,6 +125,13 @@ async def test_pause_blocks_sending(client, auth):
     assert r.status_code == 423
 
 
+async def test_email_pause_also_blocks_outreach(client, auth):
+    _, contact = await _setup(client, auth)
+    await client.put("/api/automation/settings", headers=auth, json={"pauses": {"emails": True}})
+    _, r = await _sent(client, auth, contact["id"])
+    assert r.status_code == 423 and "paused" in r.text
+
+
 async def test_reply_email_stops_followups(client, auth, db):
     job, contact = await _setup(client, auth)
     d, _ = await _sent(client, auth, contact["id"], job["id"])
