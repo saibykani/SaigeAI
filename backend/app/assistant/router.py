@@ -250,7 +250,7 @@ async def _chat(body: ChatIn, user: dict, db: AsyncIOMotorDatabase):
         while msgs and msgs[0].get("role") != "user":  # the API requires the first message to be the user's (the UI starts with a greeting)
             msgs.pop(0)
         reply = await provider.chat(system=system, messages=msgs) if msgs else None
-        engine = "claude" if reply else engine
+        engine = ("gemini" if getattr(provider, "name", "") == "gemini" else "claude") if reply else engine
         if not reply:
             llm_note = _llm_hint(getattr(provider, "last_error", None))
     if not reply and brief is not None and body.language == "en":

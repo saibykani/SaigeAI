@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Optional Claude enrichment for job-description parsing. Everything works without it.
     anthropic_api_key: str | None = None
     llm_model: str = "claude-opus-5"
+    gemini_api_key: str | None = None  # Google AI Studio / Gemini API key; when set, Gemini is the AI engine
+    gemini_model: str = "gemini-2.5-flash"
 
     frontend_url: str = "http://localhost:3000"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
@@ -86,6 +88,11 @@ class Settings(BaseSettings):
     @property
     def google_oauth_enabled(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def gemini_enabled(self) -> bool:
+        # Google API keys start with "AIza"; placeholders or stray env values don't enable Gemini.
+        return bool(self.gemini_api_key and self.gemini_api_key.startswith("AIza"))
 
     @property
     def llm_enabled(self) -> bool:

@@ -9,7 +9,7 @@ Settings.model_config["env_file"] = None
 os.environ["MONGODB_URI"] = "mongodb://unused-in-tests"
 os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ["ENVIRONMENT"] = "test"
-for _key in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+for _key in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
     os.environ.pop(_key, None)
 
 import httpx  # noqa: E402

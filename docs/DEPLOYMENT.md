@@ -41,7 +41,7 @@ The frontend cannot work on Vercel until the backend is deployed somewhere and `
    `render.yaml` at the repo root creates the `saige-ai-api` web service.
 2. When Render asks for the secret values, copy them from your local `.env`:
    `MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and optionally
-   `ANTHROPIC_API_KEY`. Use a new, different `JWT_SECRET` for production.
+   `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (optional; Gemini is used first when set, model via `GEMINI_MODEL`, default `gemini-2.5-flash`). Use a new, different `JWT_SECRET` for production.
 3. Set these once you know your Vercel domain (step 2), e.g. `https://saige-ai.vercel.app`:
    - `FRONTEND_URL=https://saige-ai.vercel.app`
    - `CORS_ORIGINS=https://saige-ai.vercel.app`

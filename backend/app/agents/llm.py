@@ -1,7 +1,7 @@
 """LLM provider abstraction.
 
-Saige works fully without an LLM. When ANTHROPIC_API_KEY is set, Claude is used for optional
-enrichment. Every LLM output is treated as untrusted and verified before it is used.
+Saige works fully without an LLM. When GEMINI_API_KEY is set, Google Gemini is used for optional enrichment
+(else Claude when ANTHROPIC_API_KEY is set). Every LLM output is treated as untrusted and verified before it is used.
 """
 
 import logging
@@ -82,6 +82,81 @@ class AnthropicProvider:
         return text or None
 
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _text_of(content) -> str:
+    """Message content is a string or a list of Anthropic-style blocks; Gemini needs plain text parts."""
+    if isinstance(content, str):
+        return content
+    return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+
+
+class GeminiProvider:
+    """Google Gemini (Gemini API, generateContent). Same contract as AnthropicProvider: None on any failure."""
+
+    name = "gemini"
+
+    def __init__(self, api_key: str, model: str) -> None:
+        self.api_key = api_key
+        self.model = model
+        self.last_error: str | None = None
+
+    async def _generate(self, payload: dict, timeout: float) -> str | None:
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as http:
+                r = await http.post(GEMINI_URL.format(model=self.model), json=payload,
+                                    headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"})
+            if r.status_code != 200:
+                detail = ""
+                try:
+                    detail = r.json().get("error", {}).get("message", "")
+                except ValueError:
+                    detail = r.text[:200]
+                self.last_error = f"GeminiError {r.status_code} {detail[:300]}".strip()
+                logger.warning("Gemini call failed: %s", self.last_error)
+                return None
+            data = r.json()
+        except Exception as exc:  # noqa: BLE001 - AI must never break the core workflow
+            self.last_error = f"{type(exc).__name__} {str(exc)[:300]}"
+            logger.warning("Gemini call failed: %s", self.last_error)
+            return None
+        cands = data.get("candidates") or []
+        if not cands:
+            self.last_error = f"no answer ({(data.get('promptFeedback') or {}).get('blockReason') or 'empty'})"
+            return None
+        parts = (cands[0].get("content") or {}).get("parts") or []
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        if not text:
+            self.last_error = f"empty reply (finishReason={cands[0].get('finishReason')})"
+        return text or None
+
+    async def extract(self, *, system: str, prompt: str, schema: type[T]) -> T | None:
+        """Structured extraction with Gemini's JSON-schema output. None on failure so callers use the deterministic result."""
+        text = await self._generate({
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": schema.model_json_schema(),
+                                 "maxOutputTokens": 16000},
+        }, timeout=45.0)
+        if not text:
+            return None
+        try:
+            return schema.model_validate_json(text)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Gemini output didn't match the schema: %s", str(exc)[:200])
+            return None
+
+    async def chat(self, *, system: str, messages: list[dict]) -> str | None:
+        """Conversational reply (the Saige assistant). Answers within ~25 s (Vercel stops functions at 60 s)."""
+        contents = [{"role": "model" if m.get("role") == "assistant" else "user", "parts": [{"text": _text_of(m.get("content", ""))}]}
+                    for m in messages if _text_of(m.get("content", "")).strip()]
+        return await self._generate({"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
+                                     "generationConfig": {"maxOutputTokens": 4000}}, timeout=25.0)
+
+
 _provider: LLMProvider | None = None
 _provider_set = False
 
@@ -90,7 +165,12 @@ def get_provider() -> LLMProvider | None:
     global _provider, _provider_set
     if not _provider_set:
         s = get_settings()
-        _provider = AnthropicProvider(s.anthropic_api_key, s.llm_model) if s.llm_enabled else None
+        if s.gemini_enabled:  # Gemini first when its key is set, then Claude, else deterministic only
+            _provider = GeminiProvider(s.gemini_api_key, s.gemini_model)
+        elif s.llm_enabled:
+            _provider = AnthropicProvider(s.anthropic_api_key, s.llm_model)
+        else:
+            _provider = None
         _provider_set = True
     return _provider
 
