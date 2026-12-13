@@ -41,3 +41,11 @@ async def test_expired_guests_are_purged(client, db):
     assert await guest.purge_expired(db) == 1
     assert not await db[c.USERS].find_one({"_id": u["_id"]})
     assert not await db[c.CANDIDATE_PROFILES].find_one({"user_id": u["_id"]})
+
+
+async def test_guest_gets_sample_jobs_and_applications(client, db):
+    await client.post("/api/auth/guest", headers=CSRF)
+    uid = (await db[c.USERS].find_one({"is_guest": True}))["_id"]
+    assert await db[c.JOBS].count_documents({"user_id": uid}) == 4
+    statuses = {a["status"] async for a in db[c.APPLICATIONS].find({"user_id": uid})}
+    assert statuses == {"APPLIED", "INTERVIEW_SCHEDULED", "RECRUITER_REPLIED"}

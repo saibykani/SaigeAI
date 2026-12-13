@@ -50,6 +50,12 @@ async def create_guest(db: AsyncIOMotorDatabase) -> dict:
                              password=secrets.token_urlsafe(24))
     await db[c.USERS].update_one({"_id": user["_id"]}, {"$set": {"is_guest": True, "guest_expires_at": utcnow() + GUEST_TTL}})
     await update_profile(db, user["_id"], ProfileUpdate.model_validate(DEMO_PROFILE), source="user")
+    try:  # sample jobs and applications so every screen has something to show; never block the sign-in
+        import asyncio
+
+        await asyncio.wait_for(seed_demo(db, user["_id"]), timeout=20)
+    except Exception:  # noqa: BLE001, S110
+        pass
     return {**user, "is_guest": True}
 
 
@@ -65,3 +71,35 @@ async def purge_expired(db: AsyncIOMotorDatabase, limit: int = 20) -> int:
         except Exception:  # noqa: BLE001, S112 - cleanup must never block a guest sign-in
             continue
     return n
+
+
+DEMO_JOBS = [  # fictional companies, clearly sample data
+    ("SDET II", "Northwind Fintech (sample)", "Hyderabad", "APPLIED",
+     "We are hiring an SDET to build UI and API automation. Required: Java, Selenium, Rest Assured, SQL, Jenkins. "
+     "Nice to have: Playwright, JMeter, Fintech domain. 3-6 years of experience. Hybrid in Hyderabad."),
+    ("QA Automation Engineer", "Contoso Retail Tech (sample)", "Bangalore", "INTERVIEW_SCHEDULED",
+     "Own end-to-end test automation for our e-commerce platform. Required: Python or Java, Playwright or Selenium, "
+     "Postman, GitHub Actions. Nice to have: performance testing with JMeter. 4+ years."),
+    ("Senior Test Engineer", "Fabrikam Health (sample)", "Remote, India", "RECRUITER_REPLIED",
+     "Lead manual and automated testing for healthcare apps. Required: test planning, Selenium, TestNG, SQL, API testing. "
+     "Nice to have: Healthcare domain, AWS. 5+ years."),
+    ("Automation Test Lead", "Tailspin Payments (sample)", "Hyderabad", None,
+     "Lead a team of 4 automation engineers. Required: Java, Selenium, Rest Assured, CI/CD, mentoring. "
+     "Nice to have: Kubernetes, k6. 6+ years."),
+]
+
+
+async def seed_demo(db: AsyncIOMotorDatabase, uid: str) -> None:
+    from app.applications import service as apps
+    from app.jobs import service as jobs
+    from app.schemas.job import JobIn
+
+    for title, company, location, status, desc in DEMO_JOBS:
+        job, _ = await jobs.ingest(db, uid, JobIn(title=title, company=company, location=location, description=desc, source="demo"))
+        if not status:
+            continue
+        a = await apps.create(db, uid, job["_id"], None, None)
+        a = await apps.mark_applied(db, a, source="demo")
+        if status != "APPLIED":
+            await apps.set_status(db, a, status, note="Sample data", source="demo")
+
