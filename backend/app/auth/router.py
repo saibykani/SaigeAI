@@ -84,6 +84,18 @@ async def login(body: LoginRequest, response: Response, request: Request, db: As
     return await issue_session(db, user, response, request=request)
 
 
+@router.post("/guest", response_model=TokenResponse, status_code=201,
+             dependencies=[Depends(auth_limiter.dependency("register"))])
+async def guest_login(response: Response, request: Request, db: AsyncIOMotorDatabase = Depends(db_dep)):
+    """One-click demo account for judges and visitors (sample data; nothing can be sent). Deleted after 24 hours."""
+    from app.auth.guest import create_guest
+
+    user = await create_guest(db)
+    await log_action(db, user_id=user["_id"], action="auth.guest_login", entity="user", entity_id=user["_id"],
+                     details=detect_platform(request))
+    return await issue_session(db, user, response, request=request)
+
+
 @router.post("/refresh", response_model=TokenResponse, dependencies=[Depends(require_csrf_header)])
 async def refresh(response: Response, request: Request, db: AsyncIOMotorDatabase = Depends(db_dep),
                   saige_refresh: str | None = Cookie(default=None, alias=REFRESH_COOKIE)):

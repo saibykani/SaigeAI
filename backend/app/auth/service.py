@@ -41,6 +41,7 @@ def user_out(user: dict) -> dict:
         "role": effective_role(user),
         "is_super_admin": is_super_admin(user),
         "discoverable": bool(user.get("discoverable")),
+        "is_guest": bool(user.get("is_guest")),
     }
 
 

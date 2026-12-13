@@ -40,6 +40,7 @@ class UserOut(BaseModel):
     role: str = "jobseeker"
     is_super_admin: bool = False
     discoverable: bool = False
+    is_guest: bool = False
 
 
 class ConnectedAccount(BaseModel):

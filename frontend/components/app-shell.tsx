@@ -259,6 +259,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main id="main" tabIndex={-1} key={pathname} className="animate-rise relative outline-none w-full max-w-[1440px] flex-1 px-4 py-6 md:px-6 md:py-7">
           <InstallCard />
           <AnnouncementBanner />
+          {user?.is_guest && (
+            <div className="mb-4 rounded-2xl border px-4 py-3 text-sm">
+              <b>Guest demo.</b> You are exploring Saige with a sample candidate. Generate resumes and look around freely; sending email, outreach and applications is turned off. This demo account is deleted after 24 hours.{" "}
+              <a href="/register" className="underline">Create your own account</a>
+            </div>
+          )}
           <SubNav pathname={pathname}>{children}</SubNav>
         </main>
         <footer className="flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 border-t px-4 py-4 text-xs text-muted-foreground md:px-6">

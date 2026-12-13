@@ -7,6 +7,7 @@ export interface User {
   role?: UserRole;
   is_super_admin?: boolean;
   discoverable?: boolean;
+  is_guest?: boolean;
 }
 
 export type UserRole = "jobseeker" | "recruiter" | "admin";

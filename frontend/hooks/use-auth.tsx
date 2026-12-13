@@ -10,6 +10,7 @@ interface AuthState {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  guest: () => Promise<void>;
   register: (name: string, email: string, password: string, details?: SignupDetails) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
@@ -94,6 +95,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [loadMe],
   );
 
+  const guest = useCallback(async () => {
+    const t = await request<TokenResponse>("/auth/guest", { method: "POST" });
+    setAccessToken(t.access_token);
+    await loadMe();
+  }, [loadMe]);
+
   const register = useCallback(
     async (name: string, email: string, password: string, details?: SignupDetails) => {
       const t = await request<TokenResponse>("/auth/register", {
@@ -116,8 +123,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setAndCache]);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, reload }),
-    [user, loading, login, register, logout, reload],
+    () => ({ user, loading, login, guest, register, logout, reload }),
+    [user, loading, login, guest, register, logout, reload],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

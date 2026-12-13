@@ -15,7 +15,7 @@ function safeNext(next: string | null): string {
 }
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const { login, register, user, loading } = useAuth();
+  const { login, guest, register, user, loading } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const [name, setName] = useState("");
@@ -37,6 +37,19 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   useEffect(() => {
     if (!loading && user) router.replace(next);
   }, [loading, user, router, next]);
+
+  async function onGuest() {
+    setBusy(true);
+    setError(null);
+    try {
+      await guest();
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't start the guest demo");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -116,6 +129,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
               <a href={!isLogin && role === "recruiter" ? "/api/auth/google/authorize?role=recruiter" : "/api/auth/google/authorize"} className="mt-7 flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-white/15 bg-white/[0.04] text-[15px] font-medium text-white transition hover:bg-white/10 active:scale-[0.99]">
                 <GoogleMark /> Continue with Google
               </a>
+              {isLogin && (
+                <button type="button" onClick={() => void onGuest()} disabled={busy}
+                  className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold text-black transition hover:bg-white/90 disabled:opacity-60">
+                  Continue as guest (demo, no sign-up)
+                </button>
+              )}
               <div className="my-6 flex items-center gap-3 text-xs text-white/35">
                 <span className="h-px flex-1 bg-white/10" /> or use email <span className="h-px flex-1 bg-white/10" />
               </div>

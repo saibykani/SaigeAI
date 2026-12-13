@@ -201,5 +201,9 @@ def is_blocked(s: AutomationSettings, company: str | None) -> bool:
 
 
 async def is_allowed(db: AsyncIOMotorDatabase, user_id: str, capability: Capability) -> bool:
+    from app.auth.guest import BLOCKED_FOR_GUESTS, is_guest_user
+
+    if capability in BLOCKED_FOR_GUESTS and await is_guest_user(db, user_id):
+        return False  # guest/demo accounts can look around but never send anything
     s = await get_settings_doc(db, user_id)
     return not s.paused_all and not getattr(s.pauses, capability)
